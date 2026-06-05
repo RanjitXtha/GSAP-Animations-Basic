@@ -4,9 +4,29 @@ import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis, { LenisOptions } from "@studio-freight/lenis";
+import { MotionPathPlugin } from "gsap/MotionPathPlugin";
+
+const milestones = [
+  { progress: 0.08, year: "2017", text: "Completed SEE from Pawan Prakriti School", alignment: "-translate-x-[8rem]" },
+  { progress: 0.15, year: "2019", text: "Graduated +2 From MileStone Int'l College", alignment: "-translate-y-6 -translate-x-[8rem]" },
+  { progress: 0.27, year: "2021", text: "Joined Bachelors Bsc.CSIT at Bhaktapur Multiple Campus", alignment: "-translate-x-[8rem]" },
+  { progress: 0.38, year: "2022", text: "Exploring Web Development, Game Development and Graphics Designing. Learning and Growing Skills, creating personal Projects primarily in web development (MERN stack)", alignment: "translate-y-18 -translate-x-16" },
+  { progress: 0.48, year: "2024", text: "Started MERN internship at Palmmind Technology", alignment: "-translate-x-[8rem]" },
+  { progress: 0.62, year: "2024", text: "Completed Internship. Started Full-time Role at Palmmind Technology", alignment: "translate-y-8 -translate-x-[7rem]" },
+  { progress: 0.67, year: "2024", text: "Completed Bsc.CSIT bachelor's degree", alignment: "-translate-y-8 -translate-x-[8rem]" },
+];
+
+const cards = [
+  { tag: "Chapter 01", title: "The\nBeginning", desc: "Started with nothing but a laptop and a vision.", bg: "#0f0f0f" },
+  { tag: "Chapter 02", title: "First\nBreakthrough", desc: "Landed the first big client. Everything changed.", bg: "#1a1a2e" },
+  { tag: "Chapter 03", title: "Building\nthe Studio", desc: "Grew into a team of five passionate creatives.", bg: "#0f3460" },
+  { tag: "Chapter 04", title: "Going\nGlobal", desc: "Projects spanning three continents.", bg: "#533483" },
+];
+
+const REVEAL_DELAY = 0.03;
 
 export default function Page() {
-  gsap.registerPlugin(ScrollTrigger);
+  gsap.registerPlugin(ScrollTrigger, MotionPathPlugin);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -183,7 +203,8 @@ export default function Page() {
         y: 5,
         scrollTrigger: {
           trigger: img,
-          scrub: 1,        }
+          scrub: 1,
+        }
       });
 
       img?.addEventListener("mouseenter", () => {
@@ -229,7 +250,7 @@ export default function Page() {
           start: "left 100%",
           end: "+=" + redDiv.offsetWidth,
           scrub: 0.5,
-          markers: true,
+          // markers: true,
         }
       });
     });
@@ -237,21 +258,103 @@ export default function Page() {
     menu.addEventListener("mouseenter", handleEnter);
     menu.addEventListener("mouseleave", handleLeave);
 
-    // ===== SVG DRAW =====
-    let svg = document.querySelector("svg");
-    let path = svg?.querySelector("path");
-    const pathLength = path?.getTotalLength();
-    gsap.set(path!, { strokeDasharray: pathLength });
-    gsap.fromTo(path!, { strokeDashoffset: pathLength }, {
-      strokeDashoffset: 0,
-      duration: 20,
-      ease: "none",
-      scrollTrigger: {
-        trigger: ".svg-container",
-        start: "top 50%",
-        end: "bottom top",
-        scrub: 2,
+    const svgPath = document.querySelector(".svg-container path") as SVGPathElement;
+    const dot = document.querySelector(".path-dot") as HTMLElement;
+    const svgEl = document.querySelector(".svg-container svg") as SVGSVGElement;
+    const svgRect = svgEl.getBoundingClientRect();
+    const containerRect = document.querySelector(".svg-container")!.getBoundingClientRect();
+
+    const pathLength = svgPath.getTotalLength();
+
+    if (svgPath && dot) {
+      const pathLength = svgPath.getTotalLength();
+
+      // Stroke draw animation
+      gsap.set(svgPath, {
+        strokeDasharray: pathLength,
+        strokeDashoffset: pathLength,
+      });
+
+      const scrollConfig = {
+        trigger: ".svg-section",
+        markers: true,
+        start: "top 100",
+        end: "bottom bottom",
+        scrub: 1,
+      };
+
+      gsap.to(svgPath, {
+        strokeDashoffset: 0,
+        ease: "none",
+        scrollTrigger: scrollConfig,
+      });
+
+      // Dot follows the path tip
+      gsap.to(dot, {
+        ease: "none",
+        motionPath: {
+          path: svgPath,
+          align: svgPath,
+          alignOrigin: [0.5, 0.5], // center of dot aligns to path
+          autoRotate: false,
+        },
+        scrollTrigger: scrollConfig,
+      });
+    }
+
+    milestones.forEach((milestone, i) => {
+      const point = svgPath.getPointAtLength(milestone.progress * pathLength);
+
+      // Convert SVG coords to container-relative pixels
+      const scaleX = svgRect.width / 782;   // SVG viewBox width
+      const scaleY = svgRect.height / 3297; // SVG viewBox height
+
+      const x = svgRect.left - containerRect.left + point.x * scaleX;
+      const y = svgRect.top - containerRect.top + point.y * scaleY;
+
+      const el = document.querySelector(`.milestone-${i}`) as HTMLElement;
+      if (el) {
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
       }
+    });
+
+    ScrollTrigger.create({
+      trigger: ".svg-section",
+      start: "top 100",
+      end: "bottom bottom",
+      scrub: 1,
+      onUpdate: (self) => {
+        milestones.forEach((milestone, i) => {
+          const el = document.querySelector(`.milestone-${i}`) as HTMLElement;
+          if (!el) return;
+
+          if (self.progress >= milestone.progress + REVEAL_DELAY) {
+            gsap.to(el, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.7)" });
+          } else {
+            gsap.to(el, { opacity: 0, scale: 0, duration: 0.2 });
+          }
+        });
+      }
+    });
+
+    // ===== FULLSCREEN STACKING CARDS =====
+    const cardInners = gsap.utils.toArray<HTMLElement>(".card-inner");
+
+    cardInners.forEach((card, i) => {
+      // Last card doesn't need to animate out
+      if (i === cardInners.length - 1) return;
+
+      gsap.to(card, {
+        scale: 0.85,
+        ease: "none",
+        scrollTrigger: {
+          trigger: card.closest(".card-item"),
+          start: "top top",
+          end: "bottom top",
+          scrub: true,
+        },
+      });
     });
 
     return () => {
@@ -380,6 +483,67 @@ export default function Page() {
       {/* CURSOR */}
       <div className="fixed z-100 top-0 left-0 opacity-0 scale-0 custom-cursor text-2xl w-32 h-32  pointer-events-none -translate-1/2 flex justify-center items-center rounded-full bg-white shadow">
         VIEW WORK
+      </div>
+
+      <div className="h-auto svg-section bg-black mt-20">
+        <div className="svg-container flex justify-center items-center -translate-x-[35%] relative">
+          <div
+            className="path-dot absolute w-12 h-12 bg-white rounded-full z-10 pointer-events-none"
+            style={{ transform: "translate(-50%, -50%)" }}
+          />
+
+          {milestones.map((m, i) => (
+            <div
+              key={i}
+              className={`milestone-${i} absolute z-20 opacity-0 scale-0 pointer-events-none`}
+              style={{ transform: "translate(-50%, -50%)" }}
+            >
+              {/* Circle */}
+              <div className="w-20 h-20 rounded-full translate-[-50%] bg-white" />
+
+              {/* Label — alternate left/right */}
+              <div className={`absolute top-0`}>
+                <p className={` text-white font-bold text-3xl leading-none  ${m.alignment}`}>{m.year}</p>
+                <div className="text-gray-400 text-xl translate-x-[8rem] -translate-y-10  relative flex">
+                  <p className=" w-[30rem]">{m.text}</p>
+
+                  <div className="w-[32rem] h-[24rem] bg-white top-1/2 -translate-y-1/2">
+
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          ))}
+
+          <svg width="782" height="3297" viewBox="0 0 782 3297" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M99.5 6.74631C297.833 103.08 650.647 419.828 587.5 612.246C534.5 773.746 268 781.746 223 904.746C151.34 1100.62 656 1066.25 694 1203.25C751.705 1411.29 223 1330.25 223 1534.75C223 1778.25 759.246 1676.2 773.5 1893.25C784.5 2060.75 264 2110.25 245.5 2173.75C220.183 2260.65 737.422 2219.9 728.5 2376.25C718 2560.25 79 2401.36 593 2552.75C701.5 2584.7 194.5 2515.25 550.5 2603.25C773.5 2640.25 263 2654.75 524.5 2666.25C786 2677.75 520.579 2652.23 428 2746.75C237 2941.75 386.5 3289.25 0 3289.25" stroke="#FFFEFE" strokeWidth="15" />
+          </svg>
+
+        </div>
+      </div>
+
+      {/* STACKING CARDS */}
+      <div className="cards-section">
+        {cards.map((card, i) => (
+          <div
+            key={i}
+            className={`card-item card-${i} sticky top-0 h-screen w-full flex items-center justify-center overflow-hidden`}
+            style={{ zIndex: i + 1 }}
+          >
+            <div
+              className="card-inner w-full h-full flex flex-col justify-between p-16 origin-top"
+              style={{ backgroundColor: card.bg }}
+            >
+              <p className="text-sm uppercase tracking-widest text-white/50">{card.tag}</p>
+              <div>
+                <h2 className="text-[8rem] font-bold text-white leading-none">{card.title}</h2>
+                <p className="text-white/60 text-2xl mt-6 max-w-2xl">{card.desc}</p>
+              </div>
+              <p className="text-white/30 text-sm">{`0${i + 1} / 0${cards.length}`}</p>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
